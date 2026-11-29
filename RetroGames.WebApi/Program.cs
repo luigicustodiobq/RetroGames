@@ -73,7 +73,8 @@ app.UseExceptionHandler();
 if (app.Environment.IsDevelopment())
 {
     // Documento OpenAPI em /openapi/v1.json e a interface do Swagger em /swagger.
-    app.MapOpenApi();
+    // AllowAnonymous: o documento é público mesmo com a FallbackPolicy exigindo login.
+    app.MapOpenApi().AllowAnonymous();
     app.UseSwaggerUI(opcoes => opcoes.SwaggerEndpoint("/openapi/v1.json", "RetroGames API v1"));
 }
 

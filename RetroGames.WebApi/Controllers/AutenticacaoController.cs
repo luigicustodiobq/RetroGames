@@ -22,6 +22,7 @@ public class AutenticacaoController : ControllerBase
     }
 
     /// <summary>Confere as credenciais e, se válidas, grava o cookie de sessão.</summary>
+    [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<RetroGamesResponseApiModel<UsuarioLogadoResponseApiModel>>> Login(
         [FromBody] LoginRequestApiModel request)

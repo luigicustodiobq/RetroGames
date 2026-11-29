@@ -88,7 +88,7 @@ public class JogoService : IJogoService
         await ValidarRelacionamentosAsync(jogo, generosDistintos);
 
         // Jogo e vínculos são gravados juntos: se algo falhar, nada fica gravado.
-        using (var transacao = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        using (var transacao = CriarTransacao())
         {
             jogo.Id = await repositorio.Jogo.InserirAsync(jogo);
             await repositorio.JogoGenero.InserirAsync(jogo.Id, generosDistintos);
@@ -107,7 +107,7 @@ public class JogoService : IJogoService
 
         await ValidarRelacionamentosAsync(jogo, generosDistintos);
 
-        using (var transacao = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        using (var transacao = CriarTransacao())
         {
             await repositorio.Jogo.AlterarAsync(jogo);
             await repositorio.JogoGenero.RemoverPorJogoAsync(jogo.Id);
@@ -122,6 +122,18 @@ public class JogoService : IJogoService
     {
         await BuscarJogoExistenteAsync(id); // erro 103 se não existir
         await repositorio.Jogo.DesativarAsync(id);
+    }
+
+    /// <summary>
+    /// Transação com ReadCommitted (o padrão do TransactionScope seria Serializable) e fluxo
+    /// assíncrono habilitado, para a transação acompanhar os "await" dos repositórios.
+    /// </summary>
+    private static TransactionScope CriarTransacao()
+    {
+        return new TransactionScope(
+            TransactionScopeOption.Required,
+            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
+            TransactionScopeAsyncFlowOption.Enabled);
     }
 
     /// <summary>O jogo do id (ativo ou não); erro 103 se não existir.</summary>

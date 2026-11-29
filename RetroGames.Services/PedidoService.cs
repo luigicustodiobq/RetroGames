@@ -58,7 +58,11 @@ public class PedidoService : IPedidoService
         var itensGravados = new List<ItemPedido>();
 
         // Pedido, itens e baixa de estoque: ou tudo é gravado, ou nada é (sem Complete, o scope desfaz).
-        using (var transacao = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+        // ReadCommitted (o padrão do TransactionScope seria Serializable); fluxo assíncrono habilitado.
+        using (var transacao = new TransactionScope(
+            TransactionScopeOption.Required,
+            new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
+            TransactionScopeAsyncFlowOption.Enabled))
         {
             pedido.Id = await repositorio.Pedido.InserirAsync(pedido);
 
