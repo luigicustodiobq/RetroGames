@@ -66,7 +66,9 @@ export default function MeusPedidos() {
       )}
 
       {!carregando && !erro && pedidos.length > 0 && (
-        <div className="d-grid gap-3">
+        // Coluna flex (e não grid): o item de grid cresceria até a largura da tabela e vazaria em 360px;
+        // assim cada cartão fica na largura da tela e a tabela rola dentro do .table-responsive.
+        <div className="d-flex flex-column gap-3">
           {pedidos.map((pedido) => {
             const situacao = SITUACOES[pedido.descricaoSituacao] ?? { classe: 'rg-badge-inativo', dica: '' }
             const quantidadeItens = pedido.itens.reduce((soma, item) => soma + item.quantidade, 0)
@@ -97,7 +99,8 @@ export default function MeusPedidos() {
                       <tr>
                         <th scope="col">Jogo</th>
                         <th scope="col" className="text-end">Qtd.</th>
-                        <th scope="col" className="text-end">Preço pago</th>
+                        {/* Abaixo de 576px a coluna sai, para Subtotal e Total caberem na tela sem rolar a tabela. */}
+                        <th scope="col" className="text-end d-none d-sm-table-cell">Preço pago</th>
                         <th scope="col" className="text-end">Subtotal</th>
                       </tr>
                     </thead>
@@ -106,14 +109,16 @@ export default function MeusPedidos() {
                         <tr key={item.idJogo}>
                           <td>{item.nomeJogo}</td>
                           <td className="text-end">{item.quantidade}</td>
-                          <td className="text-end text-nowrap">{formatarPreco(item.valorUnitario)}</td>
+                          <td className="text-end text-nowrap d-none d-sm-table-cell">{formatarPreco(item.valorUnitario)}</td>
                           <td className="text-end text-nowrap">{formatarPreco(item.subtotal)}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr>
-                        <th scope="row" colSpan={3} className="text-end border-0">Total</th>
+                        {/* O rótulo ocupa as colunas visíveis antes do Subtotal: 3 a partir de 576px, 2 no celular. */}
+                        <th scope="row" colSpan={3} className="text-end border-0 d-none d-sm-table-cell">Total</th>
+                        <th scope="row" colSpan={2} className="text-end border-0 d-sm-none">Total</th>
                         <td className="text-end border-0 rg-preco text-nowrap">{formatarPreco(pedido.valorTotal)}</td>
                       </tr>
                     </tfoot>
