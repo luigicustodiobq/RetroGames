@@ -19,6 +19,7 @@ Arquitetura em camadas: **Controller → Service → Repository**. O Repository 
 # 1. Banco (MySQL 8.4)
 mysql -u root -p < database/01_schema.sql
 mysql -u root -p < database/02_seed.sql
+mysql -u root -p < database/04_modulo_compras.sql
 
 # 2. API (http://localhost:5080, Swagger em /swagger)
 cp .env.example .env        # preencha a senha do MySQL e do administrador inicial
@@ -47,8 +48,10 @@ O administrador inicial é criado pela API na primeira execução, com os dados 
 
 Sem triggers, functions, `CHECK` ou `ON DELETE CASCADE/SET NULL`: as regras ficam no Service, onde são testadas.
 
-- **Banco novo:** `01_schema.sql` + `02_seed.sql` já incluem as três tabelas e as situações (validados num banco vazio).
-- **Banco existente (Aulas 1 a 6):** rode `database/04_modulo_compras.sql`. Ele é idempotente (`CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`) e não toca em usuários (o administrador continua), jogos ou plataformas.
+As três tabelas e as situações ficam só no script novo `database/04_modulo_compras.sql`; os scripts das aulas anteriores (01 a 03) não contêm o Módulo de Compras.
+
+- **Banco novo:** `01_schema.sql` → `02_seed.sql` → `04_modulo_compras.sql` (validados num banco vazio).
+- **Banco existente (Aulas 1 a 6):** rode só `04_modulo_compras.sql`. Ele é idempotente (`CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE`) e não apaga dados: usuários (o administrador continua), jogos e plataformas ficam como estão. Ele também ajusta `tb_usuario` aos tamanhos do MER (`ds_email` VARCHAR(256), `ds_senha_hash` VARCHAR(500)), só aumentando as colunas.
 
 Relacionamentos: `tb_usuario 1 — N tb_pedido`, `tb_situacao_pedido 1 — N tb_pedido`, `tb_pedido 1 — N tb_item_pedido`, `tb_jogo 1 — N tb_item_pedido`.
 

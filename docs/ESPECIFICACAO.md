@@ -69,8 +69,8 @@ tb_jogo            1 ── N  tb_item_pedido
 
 | Script | Uso |
 | --- | --- |
-| `database/01_schema.sql` + `02_seed.sql` | Banco novo e vazio (já incluem as tabelas de compras e as 4 situações). Validados num banco vazio temporário. |
-| `database/04_modulo_compras.sql` | Banco **já existente**: cria só as tabelas novas (`CREATE TABLE IF NOT EXISTS`) e as situações (`INSERT IGNORE`). Idempotente; não altera usuários (o administrador continua), jogos nem plataformas. |
+| `database/01_schema.sql` + `02_seed.sql` | Scripts das aulas anteriores, sem o Módulo de Compras. Em `tb_usuario`, `ds_email` VARCHAR(256) UNIQUE e `ds_senha_hash` VARCHAR(500), como no MER. |
+| `database/04_modulo_compras.sql` | Script novo do Módulo de Compras: cria as três tabelas (`CREATE TABLE IF NOT EXISTS`), insere as 4 situações (`INSERT IGNORE`) e ajusta os tamanhos de `tb_usuario` (`MODIFY COLUMN`, só aumenta). Idempotente. Banco novo: rode 01 → 02 → 04 (validado num banco vazio temporário). Banco existente: rode só o 04; nenhum dado é apagado (o administrador continua). |
 
 ### 2.4 Classes por camada
 

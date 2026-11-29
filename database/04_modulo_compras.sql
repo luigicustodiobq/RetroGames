@@ -1,18 +1,27 @@
 -- =====================================================================
 -- RetroGames - 04_modulo_compras.sql
--- Atualiza um banco JÁ EXISTENTE (Aulas 1 a 6) com o Módulo de Compras,
--- sem apagar nem alterar dados: usuários (inclusive o administrador),
--- jogos e plataformas continuam como estão.
+-- Módulo de Compras (Desafio C01 a C05): tabelas tb_situacao_pedido,
+-- tb_pedido e tb_item_pedido e as 4 situações de pedido.
+-- Os scripts das aulas anteriores (01 a 03) não foram alterados.
+--
+-- Ordem num banco novo: 01_schema.sql, 02_seed.sql e este script.
+-- Num banco já existente (Aulas 1 a 6), rode só este script: nenhum dado
+-- é apagado; usuários (inclusive o administrador), jogos e plataformas
+-- continuam como estão.
 --
 -- Pode ser executado mais de uma vez (idempotente):
 --   * CREATE TABLE IF NOT EXISTS não recria tabelas existentes;
---   * INSERT IGNORE não duplica as situações de chave fixa.
---
--- Em um banco novo, basta rodar 01_schema.sql e 02_seed.sql, que já
--- contêm estas tabelas.
+--   * INSERT IGNORE não duplica as situações de chave fixa;
+--   * MODIFY COLUMN com o mesmo tipo não muda nada na segunda vez.
 -- =====================================================================
 
 USE retrogames;
+
+-- Tamanhos de tb_usuario conforme o MER (e-mail até 256, hash até 500).
+-- Só aumenta o tamanho das colunas: os dados existentes são mantidos.
+ALTER TABLE tb_usuario
+    MODIFY COLUMN ds_email      VARCHAR(256) NOT NULL,
+    MODIFY COLUMN ds_senha_hash VARCHAR(500) NOT NULL;
 
 CREATE TABLE IF NOT EXISTS tb_situacao_pedido (
     co_situacao_pedido  INT          NOT NULL,

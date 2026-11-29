@@ -166,7 +166,6 @@ export default function DetalheJogo() {
               ) : (
                 !ehAdministrador && (
                   <div className="d-flex flex-column flex-sm-row gap-2 mb-3">
-                    <label htmlFor="detalhe-quantidade" className="visually-hidden">Quantidade</label>
                     <SeletorQuantidade
                       id="detalhe-quantidade"
                       valor={quantidadeEscolhida}

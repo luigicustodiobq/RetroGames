@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { obterMensagemErro } from '../../api/erros'
+import { obterErrosDosCampos, obterMensagemErro } from '../../api/erros'
 import { pedidoApi } from '../../api/servicos'
 import { EstadoVazio } from '../../components/MensagensEstado'
 import SeletorQuantidade from '../../components/SeletorQuantidade'
@@ -18,9 +18,20 @@ export default function Carrinho() {
   const [aviso, setAviso] = useState('')
   const [ultimoRemovido, setUltimoRemovido] = useState(null)
   const [erroCompra, setErroCompra] = useState('')
+  const [errosCampos, setErrosCampos] = useState({})
   const [finalizando, setFinalizando] = useState(false)
 
+  // responseCode 3 chega como "itens[0].Quantidade": o índice é a posição do item na lista enviada.
+  const erroDoItem = (indice) =>
+    Object.entries(errosCampos).find(([campo]) => campo.toLowerCase().startsWith(`itens[${indice}]`))?.[1]
+
+  function mudarQuantidade(idJogo, valor) {
+    setErrosCampos({})
+    alterarQuantidade(idJogo, valor)
+  }
+
   function remover(item) {
+    setErrosCampos({}) // remover muda a posição dos itens, e os erros por índice deixam de valer
     removerItem(item.idJogo)
     setUltimoRemovido(item)
     setAviso(`"${item.nome}" foi removido do carrinho.`)
@@ -40,6 +51,7 @@ export default function Carrinho() {
   async function finalizarCompra() {
     setFinalizando(true)
     setErroCompra('')
+    setErrosCampos({})
     setAviso('')
     try {
       // Só jogo e quantidade: a API usa o preço do banco e o usuário da sessão.
@@ -49,7 +61,9 @@ export default function Carrinho() {
       limparCarrinho()
       navigate('/meus-pedidos', { state: { idPedidoCriado: pedido.id } })
     } catch (falha) {
-      // 110 (jogo indisponível), 111 (estoque insuficiente) ou erro de validação: o carrinho é mantido.
+      // 110 (jogo indisponível), 111 (estoque insuficiente), 401 etc.: alerta geral no topo.
+      // Validação (3): também mostra a mensagem embaixo do item. O carrinho é mantido.
+      setErrosCampos(obterErrosDosCampos(falha))
       setErroCompra(obterMensagemErro(falha))
       setFinalizando(false)
     }
@@ -106,6 +120,7 @@ export default function Carrinho() {
       {erroCompra && (
         <div className="alert alert-danger" role="alert">
           <strong>Não foi possível finalizar a compra.</strong> {erroCompra}{' '}
+          {errosCampos.itens && <>{errosCampos.itens}{' '}</>}
           Ajuste as quantidades ou remova o item e tente novamente.
         </div>
       )}
@@ -113,7 +128,7 @@ export default function Carrinho() {
       <div className="row g-4">
         <div className="col-12 col-lg-8">
           <ul className="list-unstyled d-grid gap-3 mb-0" aria-label="Itens do carrinho">
-            {itens.map((item) => (
+            {itens.map((item, indice) => (
               <li key={item.idJogo} className="rg-painel">
                 <div className="row g-3 align-items-center">
                   <div className="col-12 col-md-5">
@@ -130,8 +145,14 @@ export default function Carrinho() {
                       valor={item.quantidade}
                       maximo={limiteDoItem(item.estoque)}
                       rotulo={`Quantidade de ${item.nome}`}
-                      aoMudar={(valor) => alterarQuantidade(item.idJogo, valor)}
+                      idErro={erroDoItem(indice) ? `quantidade-${item.idJogo}-erro` : undefined}
+                      aoMudar={(valor) => mudarQuantidade(item.idJogo, valor)}
                     />
+                    {erroDoItem(indice) && (
+                      <div id={`quantidade-${item.idJogo}-erro`} className="invalid-feedback d-block">
+                        {erroDoItem(indice)}
+                      </div>
+                    )}
                   </div>
                   <div className="col-5 col-md-3 text-end">
                     <span className="d-block fw-semibold">{formatarPreco(item.preco * item.quantidade)}</span>
