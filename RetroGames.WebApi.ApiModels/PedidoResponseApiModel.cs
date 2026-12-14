@@ -1,9 +1,12 @@
 namespace RetroGames.WebApi.ApiModels;
 
-/// <summary>Pedido devolvido pela API (finalização e Meus pedidos).</summary>
+/// <summary>Pedido devolvido pela API (finalização, Meus pedidos, detalhe e gestão de pedidos).</summary>
 public class PedidoResponseApiModel
 {
     public int Id { get; set; }
+
+    /// <summary>Nome do cliente; preenchido só nas consultas do administrador (vazio para o cliente).</summary>
+    public string NomeUsuario { get; set; } = string.Empty;
 
     /// <summary>Data do pedido em UTC (ISO 8601).</summary>
     public DateTime DataPedido { get; set; }

@@ -106,20 +106,58 @@ public class PedidoService : IPedidoService
         return await MontarDetalhesAsync(pedidos);
     }
 
-    public async Task<PedidoDetalheServiceModel> BuscarMeuPedidoAsync(int id)
+    public async Task<PedidoDetalheServiceModel> BuscarPorIdAsync(int id)
     {
         var idUsuario = ObterIdUsuarioLogado();
 
         var pedido = await repositorio.Pedido.BuscarPorIdAsync(id)
             ?? throw new BusinessRuleException(BusinessErrors.PEDIDO_NAO_ENCONTRADO);
 
-        if (pedido.IdUsuario != idUsuario)
+        // C06: o cliente só vê os próprios pedidos; o administrador vê o de qualquer cliente.
+        var ehAdministrador = usuarioAtual.EhAdministrador;
+        if (pedido.IdUsuario != idUsuario && !ehAdministrador)
         {
             throw new BusinessRuleException(BusinessErrors.PEDIDO_DE_OUTRO_USUARIO);
         }
 
-        var detalhes = await MontarDetalhesAsync(new List<Pedido> { pedido });
+        var detalhes = await MontarDetalhesAsync(new List<Pedido> { pedido }, incluirUsuario: ehAdministrador);
         return detalhes[0];
+    }
+
+    public async Task<List<PedidoDetalheServiceModel>> ListarAsync(int? idSituacaoPedido)
+    {
+        if (idSituacaoPedido.HasValue)
+        {
+            await ValidarSituacaoAsync(idSituacaoPedido.Value); // erro 112
+        }
+
+        var pedidos = await repositorio.Pedido.ListarAsync(idSituacaoPedido);
+        return await MontarDetalhesAsync(pedidos, incluirUsuario: true);
+    }
+
+    public async Task<PedidoDetalheServiceModel> AlterarSituacaoAsync(int id, int idSituacaoPedido)
+    {
+        var pedido = await repositorio.Pedido.BuscarPorIdAsync(id)
+            ?? throw new BusinessRuleException(BusinessErrors.PEDIDO_NAO_ENCONTRADO);
+
+        await ValidarSituacaoAsync(idSituacaoPedido); // erro 112
+
+        // Um único comando: não precisa de TransactionScope.
+        await repositorio.Pedido.AlterarSituacaoAsync(pedido.Id, idSituacaoPedido);
+        pedido.IdSituacaoPedido = idSituacaoPedido;
+
+        var detalhes = await MontarDetalhesAsync(new List<Pedido> { pedido }, incluirUsuario: true);
+        return detalhes[0];
+    }
+
+    /// <summary>Erro 112 se a situação não estiver em tb_situacao_pedido.</summary>
+    private async Task ValidarSituacaoAsync(int idSituacaoPedido)
+    {
+        var situacoes = await repositorio.SituacaoPedido.ListarAsync();
+        if (!situacoes.Any(situacao => situacao.Id == idSituacaoPedido))
+        {
+            throw new BusinessRuleException(BusinessErrors.SITUACAO_NAO_ENCONTRADA);
+        }
     }
 
     /// <summary>Id do usuário da sessão. As rotas de pedido exigem login ([Authorize]).</summary>
@@ -136,9 +174,10 @@ public class PedidoService : IPedidoService
 
     /// <summary>
     /// Monta o detalhe de uma lista de pedidos com 3 consultas, qualquer que seja o tamanho da lista:
-    /// situações, itens dos pedidos e jogos dos itens.
+    /// situações, itens dos pedidos e jogos dos itens. Com <paramref name="incluirUsuario"/>
+    /// (telas do administrador), uma 4ª consulta traz o nome dos clientes.
     /// </summary>
-    private async Task<List<PedidoDetalheServiceModel>> MontarDetalhesAsync(List<Pedido> pedidos)
+    private async Task<List<PedidoDetalheServiceModel>> MontarDetalhesAsync(List<Pedido> pedidos, bool incluirUsuario = false)
     {
         if (pedidos.Count == 0)
         {
@@ -157,9 +196,22 @@ public class PedidoService : IPedidoService
             nomesJogos = jogos.ToDictionary(jogo => jogo.Id, jogo => jogo.Nome);
         }
 
+        var nomesUsuarios = new Dictionary<int, string>();
+        if (incluirUsuario)
+        {
+            var idsUsuarios = pedidos.Select(pedido => pedido.IdUsuario).Distinct().ToList();
+            nomesUsuarios = (await repositorio.Usuario.ListarPorIdsAsync(idsUsuarios))
+                .ToDictionary(usuario => usuario.Id, usuario => usuario.Nome);
+        }
+
         var itensPorPedido = itens.ToLookup(item => item.IdPedido);
         return pedidos
-            .Select(pedido => Montar(pedido, itensPorPedido[pedido.Id], nomesJogos, situacoes))
+            .Select(pedido =>
+            {
+                var detalhe = Montar(pedido, itensPorPedido[pedido.Id], nomesJogos, situacoes);
+                detalhe.NomeUsuario = nomesUsuarios.TryGetValue(pedido.IdUsuario, out var nome) ? nome : string.Empty;
+                return detalhe;
+            })
             .ToList();
     }
 

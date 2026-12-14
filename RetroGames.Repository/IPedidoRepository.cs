@@ -13,4 +13,13 @@ public interface IPedidoRepository
 
     /// <summary>O pedido com o id informado, ou null se não existir.</summary>
     Task<Pedido?> BuscarPorIdAsync(int id);
+
+    /// <summary>
+    /// C07: todos os pedidos, do mais recente para o mais antigo.
+    /// Com <paramref name="idSituacaoPedido"/>, só os pedidos nessa situação.
+    /// </summary>
+    Task<List<Pedido>> ListarAsync(int? idSituacaoPedido);
+
+    /// <summary>C07: grava a nova situação do pedido.</summary>
+    Task AlterarSituacaoAsync(int id, int idSituacaoPedido);
 }

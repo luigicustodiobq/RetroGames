@@ -11,6 +11,9 @@ public interface IUsuarioRepository
     /// <summary>O usuário com o id informado, ou null se não existir.</summary>
     Task<Usuario?> BuscarPorIdAsync(int id);
 
+    /// <summary>Os usuários de uma lista de ids, numa única consulta (nome do cliente nos pedidos).</summary>
+    Task<List<Usuario>> ListarPorIdsAsync(IReadOnlyCollection<int> ids);
+
     /// <summary>Se existe algum usuário com o perfil Administrador (co_perfil = 1).</summary>
     Task<bool> ExisteAdministradorAsync();
 

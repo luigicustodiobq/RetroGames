@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RetroGames.Services;
 using RetroGames.WebApi.ApiModels;
+using RetroGames.WebApi.Configuration;
 using RetroGames.WebApi.Mappers;
 
 namespace RetroGames.WebApi.Controllers;
@@ -43,11 +44,35 @@ public class PedidoController : ControllerBase
         return Ok(new RetroGamesResponseApiModel<List<PedidoResponseApiModel>>(resposta));
     }
 
-    /// <summary>Um pedido do usuário logado. Erros: 404 (109) e 403 (113 - pedido de outro usuário).</summary>
+    /// <summary>
+    /// C06: detalhe de um pedido, para o dono ou o administrador.
+    /// Erros: 404 (109) e 403 (113 - pedido de outro cliente).
+    /// </summary>
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RetroGamesResponseApiModel<PedidoResponseApiModel>>> BuscarPorId(int id)
     {
-        var pedido = await pedidoService.BuscarMeuPedidoAsync(id);
+        var pedido = await pedidoService.BuscarPorIdAsync(id);
+        return Ok(new RetroGamesResponseApiModel<PedidoResponseApiModel>(pedido.ParaResponse()));
+    }
+
+    /// <summary>C07: todos os pedidos (administrador), com filtro opcional pela situação. Erro: 404 (112).</summary>
+    [Authorize(Policy = Politicas.SomenteAdministrador)]
+    [HttpGet]
+    public async Task<ActionResult<RetroGamesResponseApiModel<List<PedidoResponseApiModel>>>> Listar(
+        [FromQuery] int? idSituacao)
+    {
+        var pedidos = await pedidoService.ListarAsync(idSituacao);
+        var resposta = pedidos.Select(pedido => pedido.ParaResponse()).ToList();
+        return Ok(new RetroGamesResponseApiModel<List<PedidoResponseApiModel>>(resposta));
+    }
+
+    /// <summary>C07: muda a situação do pedido (administrador). Erros: 400 (3), 404 (109) e 404 (112).</summary>
+    [Authorize(Policy = Politicas.SomenteAdministrador)]
+    [HttpPut("{id:int}/situacao")]
+    public async Task<ActionResult<RetroGamesResponseApiModel<PedidoResponseApiModel>>> AlterarSituacao(
+        int id, [FromBody] AlterarSituacaoPedidoRequestApiModel request)
+    {
+        var pedido = await pedidoService.AlterarSituacaoAsync(id, request.IdSituacaoPedido);
         return Ok(new RetroGamesResponseApiModel<PedidoResponseApiModel>(pedido.ParaResponse()));
     }
 }

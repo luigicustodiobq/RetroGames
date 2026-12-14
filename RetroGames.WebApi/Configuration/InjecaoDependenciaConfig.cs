@@ -37,6 +37,7 @@ public static class InjecaoDependenciaConfig
         services.AddScoped<ICondicaoJogoService, CondicaoJogoService>();
         services.AddScoped<IJogoService, JogoService>();
         services.AddScoped<IPedidoService, PedidoService>();
+        services.AddScoped<ISituacaoPedidoService, SituacaoPedidoService>();
 
         // Usuário da requisição atual (lido do cookie), usado pelo JogoService na RN04.
         services.AddHttpContextAccessor();

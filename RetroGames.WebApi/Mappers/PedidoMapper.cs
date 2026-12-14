@@ -18,6 +18,7 @@ public static class PedidoMapper
         return new PedidoResponseApiModel
         {
             Id = detalhe.Pedido.Id,
+            NomeUsuario = detalhe.NomeUsuario,
             DataPedido = detalhe.Pedido.DataPedido,
             ValorTotal = detalhe.Pedido.ValorTotal,
             IdSituacaoPedido = detalhe.Pedido.IdSituacaoPedido,

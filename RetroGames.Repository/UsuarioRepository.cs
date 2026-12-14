@@ -39,6 +39,35 @@ public class UsuarioRepository : RepositoryBase, IUsuarioRepository
         return await leitor.ReadAsync() ? Mapear(leitor) : null;
     }
 
+    public async Task<List<Usuario>> ListarPorIdsAsync(IReadOnlyCollection<int> ids)
+    {
+        // "IN ()" é SQL inválido: sem ids, não há usuários.
+        if (ids.Count == 0)
+        {
+            return new List<Usuario>();
+        }
+
+        var nomesParametros = ids.Select((_, indice) => $"@id{indice}").ToList();
+        var sql = $"SELECT {Colunas} FROM tb_usuario WHERE co_seq_usuario IN ({string.Join(", ", nomesParametros)})";
+
+        await using var conexao = await AbrirConexaoAsync();
+        await using var comando = CriarComando(conexao, sql);
+        var indiceParametro = 0;
+        foreach (var id in ids)
+        {
+            AdicionarParametro(comando, nomesParametros[indiceParametro], id);
+            indiceParametro++;
+        }
+
+        await using var leitor = await comando.ExecuteReaderAsync();
+        var usuarios = new List<Usuario>();
+        while (await leitor.ReadAsync())
+        {
+            usuarios.Add(Mapear(leitor));
+        }
+        return usuarios;
+    }
+
     public async Task<bool> ExisteAdministradorAsync()
     {
         const string sql = "SELECT COUNT(*) FROM tb_usuario WHERE co_perfil = @idPerfil";

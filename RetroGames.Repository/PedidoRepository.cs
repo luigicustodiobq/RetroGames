@@ -67,6 +67,41 @@ public class PedidoRepository : RepositoryBase, IPedidoRepository
         return await leitor.ReadAsync() ? Mapear(leitor) : null;
     }
 
+    public async Task<List<Pedido>> ListarAsync(int? idSituacaoPedido)
+    {
+        // Quando @idSituacaoPedido é NULL, a condição é sempre verdadeira (todos os pedidos).
+        const string sql = $"""
+            SELECT {Colunas}
+              FROM tb_pedido
+             WHERE (@idSituacaoPedido IS NULL OR co_situacao_pedido = @idSituacaoPedido)
+             ORDER BY dt_pedido DESC, co_seq_pedido DESC
+            """;
+
+        await using var conexao = await AbrirConexaoAsync();
+        await using var comando = CriarComando(conexao, sql);
+        AdicionarParametro(comando, "@idSituacaoPedido", idSituacaoPedido);
+        await using var leitor = await comando.ExecuteReaderAsync();
+
+        var pedidos = new List<Pedido>();
+        while (await leitor.ReadAsync())
+        {
+            pedidos.Add(Mapear(leitor));
+        }
+        return pedidos;
+    }
+
+    public async Task AlterarSituacaoAsync(int id, int idSituacaoPedido)
+    {
+        const string sql = "UPDATE tb_pedido SET co_situacao_pedido = @idSituacaoPedido WHERE co_seq_pedido = @id";
+
+        await using var conexao = await AbrirConexaoAsync();
+        await using var comando = CriarComando(conexao, sql);
+        AdicionarParametro(comando, "@idSituacaoPedido", idSituacaoPedido);
+        AdicionarParametro(comando, "@id", id);
+
+        await ExecutarGravacaoAsync(comando);
+    }
+
     /// <summary>Converte a linha atual do leitor num objeto Pedido, coluna por coluna.</summary>
     private static Pedido Mapear(MySqlDataReader leitor)
     {

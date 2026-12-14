@@ -12,6 +12,9 @@ public class PedidoDetalheServiceModel
 
     public string DescricaoSituacao { get; set; } = string.Empty;
 
+    /// <summary>Nome do cliente (tb_usuario). Preenchido só nas consultas do administrador (C06/C07).</summary>
+    public string NomeUsuario { get; set; } = string.Empty;
+
     public List<ItemPedidoDetalheServiceModel> Itens { get; set; } = new();
 }
 

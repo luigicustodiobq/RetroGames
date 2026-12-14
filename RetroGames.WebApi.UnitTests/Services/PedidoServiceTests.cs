@@ -17,6 +17,7 @@ public class PedidoServiceTests
     private readonly Mock<IPedidoRepository> pedidoRepository = new();
     private readonly Mock<IItemPedidoRepository> itemPedidoRepository = new();
     private readonly Mock<ISituacaoPedidoRepository> situacaoPedidoRepository = new();
+    private readonly Mock<IUsuarioRepository> usuarioRepository = new();
     private readonly Mock<IRepositorySet> repositorio = new();
     private readonly Mock<IUsuarioAtualService> usuarioAtual = new();
     private readonly PedidoService service;
@@ -27,6 +28,7 @@ public class PedidoServiceTests
         repositorio.Setup(r => r.Pedido).Returns(pedidoRepository.Object);
         repositorio.Setup(r => r.ItemPedido).Returns(itemPedidoRepository.Object);
         repositorio.Setup(r => r.SituacaoPedido).Returns(situacaoPedidoRepository.Object);
+        repositorio.Setup(r => r.Usuario).Returns(usuarioRepository.Object);
 
         usuarioAtual.Setup(u => u.EstaAutenticado).Returns(true);
         usuarioAtual.Setup(u => u.IdUsuario).Returns(IdUsuarioLogado);
@@ -232,30 +234,200 @@ public class PedidoServiceTests
         itemPedidoRepository.Verify(r => r.ListarPorPedidosAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
     }
 
+    /// <summary>Pedidos sem itens: o detalhe é montado sem consultar jogos.</summary>
+    private void ConfigurarPedidosSemItens()
+    {
+        itemPedidoRepository
+            .Setup(r => r.ListarPorPedidosAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new List<ItemPedido>());
+    }
+
+    // ---------------------------------------------------------------
+    // C06: detalhe do pedido
+    // ---------------------------------------------------------------
+
     [Fact]
-    public async Task BuscarMeuPedido_IdInexistente_LancaPedidoNaoEncontrado()
+    public async Task BuscarPorId_IdInexistente_LancaPedidoNaoEncontrado()
     {
         // Arrange
         pedidoRepository.Setup(r => r.BuscarPorIdAsync(77)).ReturnsAsync((Pedido?)null);
 
         // Act
-        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.BuscarMeuPedidoAsync(77));
+        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.BuscarPorIdAsync(77));
 
         // Assert
         Assert.Equal(BusinessErrors.PEDIDO_NAO_ENCONTRADO, excecao.Erro);
+        Assert.Equal(109, excecao.Erro.Code);
     }
 
     [Fact]
-    public async Task BuscarMeuPedido_PedidoDeOutroUsuario_LancaPedidoDeOutroUsuario()
+    public async Task BuscarPorId_PedidoDeOutroUsuario_LancaPedidoDeOutroUsuario()
     {
-        // Arrange
+        // Arrange: cliente comum (não administrador) pedindo o pedido de outro cliente.
         pedidoRepository.Setup(r => r.BuscarPorIdAsync(8)).ReturnsAsync(new Pedido { Id = 8, IdUsuario = 99 });
 
         // Act
-        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.BuscarMeuPedidoAsync(8));
+        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.BuscarPorIdAsync(8));
 
         // Assert
         Assert.Equal(BusinessErrors.PEDIDO_DE_OUTRO_USUARIO, excecao.Erro);
+        Assert.Equal(113, excecao.Erro.Code);
         itemPedidoRepository.Verify(r => r.ListarPorPedidosAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task BuscarPorId_PedidoDoProprioCliente_DevolveODetalheSemConsultarUsuarios()
+    {
+        // Arrange
+        pedidoRepository.Setup(r => r.BuscarPorIdAsync(3)).ReturnsAsync(new Pedido
+        {
+            Id = 3, IdUsuario = IdUsuarioLogado, ValorTotal = 50m, IdSituacaoPedido = SituacaoPedidoIds.Pago
+        });
+        ConfigurarPedidosSemItens();
+
+        // Act
+        var detalhe = await service.BuscarPorIdAsync(3);
+
+        // Assert
+        Assert.Equal(3, detalhe.Pedido.Id);
+        Assert.Equal("Pago", detalhe.DescricaoSituacao);
+        Assert.Equal(string.Empty, detalhe.NomeUsuario);
+        usuarioRepository.Verify(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task BuscarPorId_AdministradorPedidoDeOutroCliente_DevolveODetalheComNomeDoCliente()
+    {
+        // Arrange: o administrador vê o pedido de qualquer cliente.
+        usuarioAtual.Setup(u => u.EhAdministrador).Returns(true);
+        pedidoRepository.Setup(r => r.BuscarPorIdAsync(8)).ReturnsAsync(new Pedido
+        {
+            Id = 8, IdUsuario = 99, IdSituacaoPedido = SituacaoPedidoIds.Pendente
+        });
+        ConfigurarPedidosSemItens();
+        usuarioRepository
+            .Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new List<Usuario> { new() { Id = 99, Nome = "Ana Cliente" } });
+
+        // Act
+        var detalhe = await service.BuscarPorIdAsync(8);
+
+        // Assert
+        Assert.Equal(8, detalhe.Pedido.Id);
+        Assert.Equal("Ana Cliente", detalhe.NomeUsuario);
+    }
+
+    // ---------------------------------------------------------------
+    // C07: gestão de pedidos pelo administrador
+    // ---------------------------------------------------------------
+
+    [Fact]
+    public async Task Listar_SemFiltro_DevolveTodosOsPedidosComONomeDoClienteComLinq()
+    {
+        // Arrange: pedidos de dois clientes diferentes.
+        pedidoRepository.Setup(r => r.ListarAsync(null)).ReturnsAsync(new List<Pedido>
+        {
+            new() { Id = 2, IdUsuario = 10, IdSituacaoPedido = SituacaoPedidoIds.Pago },
+            new() { Id = 1, IdUsuario = 20, IdSituacaoPedido = SituacaoPedidoIds.Pendente }
+        });
+        ConfigurarPedidosSemItens();
+        usuarioRepository
+            .Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new List<Usuario>
+            {
+                new() { Id = 10, Nome = "Bruno" },
+                new() { Id = 20, Nome = "Carla" }
+            });
+
+        // Act
+        var pedidos = await service.ListarAsync(null);
+
+        // Assert: a ordem do Repository é mantida e cada pedido recebe o nome do seu cliente.
+        Assert.Equal(new[] { 2, 1 }, pedidos.Select(p => p.Pedido.Id));
+        Assert.Equal(new[] { "Bruno", "Carla" }, pedidos.Select(p => p.NomeUsuario));
+        Assert.Equal(new[] { "Pago", "Pendente" }, pedidos.Select(p => p.DescricaoSituacao));
+        usuarioRepository.Verify(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Listar_FiltroPorSituacao_RepositoryRecebeASituacao()
+    {
+        // Arrange
+        pedidoRepository.Setup(r => r.ListarAsync(SituacaoPedidoIds.Enviado)).ReturnsAsync(new List<Pedido>());
+
+        // Act
+        var pedidos = await service.ListarAsync(SituacaoPedidoIds.Enviado);
+
+        // Assert
+        Assert.Empty(pedidos);
+        pedidoRepository.Verify(r => r.ListarAsync(SituacaoPedidoIds.Enviado), Times.Once);
+    }
+
+    [Fact]
+    public async Task Listar_SituacaoInexistente_LancaSituacaoNaoEncontrada()
+    {
+        // Act
+        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.ListarAsync(9));
+
+        // Assert
+        Assert.Equal(BusinessErrors.SITUACAO_NAO_ENCONTRADA, excecao.Erro);
+        Assert.Equal(112, excecao.Erro.Code);
+        pedidoRepository.Verify(r => r.ListarAsync(It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AlterarSituacao_PedidoInexistente_LancaPedidoNaoEncontradoENaoGrava()
+    {
+        // Arrange
+        pedidoRepository.Setup(r => r.BuscarPorIdAsync(77)).ReturnsAsync((Pedido?)null);
+
+        // Act
+        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => service.AlterarSituacaoAsync(77, SituacaoPedidoIds.Pago));
+
+        // Assert
+        Assert.Equal(BusinessErrors.PEDIDO_NAO_ENCONTRADO, excecao.Erro);
+        pedidoRepository.Verify(r => r.AlterarSituacaoAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AlterarSituacao_SituacaoInexistente_LancaSituacaoNaoEncontradaENaoGrava()
+    {
+        // Arrange
+        pedidoRepository.Setup(r => r.BuscarPorIdAsync(4)).ReturnsAsync(new Pedido
+        {
+            Id = 4, IdUsuario = 10, IdSituacaoPedido = SituacaoPedidoIds.Pendente
+        });
+
+        // Act
+        var excecao = await Assert.ThrowsAsync<BusinessRuleException>(() => service.AlterarSituacaoAsync(4, 9));
+
+        // Assert
+        Assert.Equal(BusinessErrors.SITUACAO_NAO_ENCONTRADA, excecao.Erro);
+        Assert.Equal(112, excecao.Erro.Code);
+        pedidoRepository.Verify(r => r.AlterarSituacaoAsync(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task AlterarSituacao_DadosValidos_GravaNovaSituacaoEDevolveODetalhe()
+    {
+        // Arrange
+        pedidoRepository.Setup(r => r.BuscarPorIdAsync(4)).ReturnsAsync(new Pedido
+        {
+            Id = 4, IdUsuario = 10, IdSituacaoPedido = SituacaoPedidoIds.Pendente
+        });
+        ConfigurarPedidosSemItens();
+        usuarioRepository
+            .Setup(r => r.ListarPorIdsAsync(It.IsAny<IReadOnlyCollection<int>>()))
+            .ReturnsAsync(new List<Usuario> { new() { Id = 10, Nome = "Bruno" } });
+
+        // Act
+        var detalhe = await service.AlterarSituacaoAsync(4, SituacaoPedidoIds.Enviado);
+
+        // Assert
+        pedidoRepository.Verify(r => r.AlterarSituacaoAsync(4, SituacaoPedidoIds.Enviado), Times.Once);
+        Assert.Equal(SituacaoPedidoIds.Enviado, detalhe.Pedido.IdSituacaoPedido);
+        Assert.Equal("Enviado", detalhe.DescricaoSituacao);
+        Assert.Equal("Bruno", detalhe.NomeUsuario);
     }
 }
