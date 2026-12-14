@@ -89,6 +89,13 @@ export default function Layout() {
                     <li>
                       <Link to="/admin/plataformas" className="dropdown-item" onClick={fecharMenu}>Plataformas</Link>
                     </li>
+                    <li>
+                      <Link to="/admin/generos" className="dropdown-item" onClick={fecharMenu}>Gêneros</Link>
+                    </li>
+                    <li><hr className="dropdown-divider" /></li>
+                    <li>
+                      <Link to="/admin/pedidos" className="dropdown-item" onClick={fecharMenu}>Pedidos</Link>
+                    </li>
                   </ul>
                 </li>
               )}

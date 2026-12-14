@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { obterMensagemErro } from '../../api/erros'
 import { pedidoApi } from '../../api/servicos'
 import { Carregando, EstadoVazio, MensagemErro } from '../../components/MensagensEstado'
 import { formatarDataHora, formatarPreco } from '../../lib/formato'
+import { obterSituacao } from '../../lib/situacoes'
 import { useTituloPagina } from '../../hooks/useTituloPagina'
-
-// Cor e texto de apoio de cada situação (Heurística #2: linguagem do usuário).
-const SITUACOES = {
-  Pendente: { classe: 'rg-situacao-pendente', dica: 'Aguardando a confirmação do pagamento.' },
-  Pago: { classe: 'rg-situacao-pago', dica: 'Pagamento confirmado. Estamos separando seu pedido.' },
-  Enviado: { classe: 'rg-situacao-enviado', dica: 'Pedido a caminho do seu endereço.' },
-  Cancelado: { classe: 'rg-situacao-cancelado', dica: 'Este pedido foi cancelado.' },
-}
 
 /** C05: pedidos do cliente logado (rota "/meus-pedidos", exige login). */
 export default function MeusPedidos() {
@@ -70,7 +63,7 @@ export default function MeusPedidos() {
         // assim cada cartão fica na largura da tela e a tabela rola dentro do .table-responsive.
         <div className="d-flex flex-column gap-3">
           {pedidos.map((pedido) => {
-            const situacao = SITUACOES[pedido.descricaoSituacao] ?? { classe: 'rg-badge-inativo', dica: '' }
+            const situacao = obterSituacao(pedido.descricaoSituacao)
             const quantidadeItens = pedido.itens.reduce((soma, item) => soma + item.quantidade, 0)
             return (
               <article
@@ -123,6 +116,17 @@ export default function MeusPedidos() {
                       </tr>
                     </tfoot>
                   </table>
+                </div>
+
+                {/* C06: detalhe do pedido */}
+                <div className="text-end">
+                  <Link
+                    to={`/pedidos/${pedido.id}`}
+                    className="btn btn-outline-light btn-sm"
+                    aria-label={`Ver detalhes do pedido nº ${pedido.id}`}
+                  >
+                    Ver detalhes
+                  </Link>
                 </div>
               </article>
             )
