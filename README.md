@@ -1,6 +1,6 @@
 # RetroGames
 
-Loja on-line de jogos retrô: catálogo público, área de administração e **Módulo de Compras** (Desafio, Versão Básica C01 a C05).
+Loja on-line de jogos retrô: catálogo público, área de administração e **Módulo de Compras** (Desafio, Versão Completa: C01 a C05 na Versão Básica e C06 a C08 na Versão Completa).
 
 | Camada | Tecnologia |
 | --- | --- |
@@ -108,12 +108,15 @@ Erros de negócio (`BusinessErrors`):
 | 104 | 404 | `CONDICAO_NAO_ENCONTRADA` | A condição informada não existe. | Jogo |
 | 105 | 404 | `GENERO_NAO_ENCONTRADO` | Um ou mais gêneros informados não existem. | Jogo |
 | **106** | **409** | `EMAIL_JA_CADASTRADO` | Já existe uma conta com este e-mail. | **C01** |
+| **107** | **409** | `GENERO_NOME_DUPLICADO` | Já existe um gênero com este nome. | **C08** |
+| **108** | **409** | `GENERO_POSSUI_JOGOS` | Não é possível excluir: existem jogos com este gênero. | **C08** |
 | **109** | **404** | `PEDIDO_NAO_ENCONTRADO` | Pedido não encontrado. | Pedido |
 | **110** | **400** | `JOGO_INDISPONIVEL` | Um ou mais jogos não estão disponíveis para venda. | **C04** (jogo inexistente ou inativo) |
 | **111** | **409** | `ESTOQUE_INSUFICIENTE` | Estoque insuficiente. | **C04** |
-| **113** | **403** | `PEDIDO_DE_OUTRO_USUARIO` | Este pedido pertence a outro usuário. | Pedido |
+| **112** | **404** | `SITUACAO_NAO_ENCONTRADA` | Situação de pedido não encontrada. | **C07** |
+| **113** | **403** | `PEDIDO_DE_OUTRO_USUARIO` | Você não tem acesso a este pedido. | **C06** |
 
-Os códigos 107, 108 e 112 pertencem às versões estendidas do desafio e não fazem parte da Versão Básica.
+Versão Completa: o administrador vê qualquer pedido (C06), lista todos com filtro por situação e muda a situação em `/admin/pedidos` (C07) e mantém os gêneros em `/admin/generos` (C08). Endpoints e regras em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md).
 
 Regras do Módulo de Compras:
 
@@ -129,16 +132,16 @@ Regras do Módulo de Compras:
 
 ## Rastreabilidade de testes
 
-`dotnet test` — **40 testes, todos passando**. A tabela completa, teste a teste, está em [`docs/ESPECIFICACAO.md`, seção 7.1](docs/ESPECIFICACAO.md#71-rastreabilidade).
+`dotnet test` — **58 testes, todos passando**. A tabela completa, teste a teste, está em [`docs/ESPECIFICACAO.md`, seção 7.1](docs/ESPECIFICACAO.md#71-rastreabilidade).
 
 | Arquivo | Testes | Cobre |
 | --- | --- | --- |
 | `PlataformaServiceTests` | 6 | 100, 101 (verificação e `RegistroDuplicadoException`), inclusão com id gerado, alteração mantendo o nome, 102 |
 | `JogoServiceTests` | 13 | RN05 (100, 104, 105 sem gravar), filtro por gênero com LINQ, listagem sem gênero, composição de plataforma/condição/gêneros, 103 na busca e na exclusão lógica (RN03), **RN04** (visitante não vê inativo; administrador com `incluirInativos` vê) e **reativação** com `Ativo = true` |
-| `GeneroServiceTests` | 2 | Listagem e lista vazia |
+| `GeneroServiceTests` | 12 | Listagem e lista vazia · **C08**: 105 na busca, alteração e exclusão; 107 na inclusão (verificação e corrida do UNIQUE) e na alteração; nome sem espaços; alteração mantendo o nome; 108 sem excluir; exclusão sem jogos |
 | `CondicaoJogoServiceTests` | 1 | Listagem com as chaves fixas |
 | `AutenticacaoServiceTests` | 3 | **C01**: cadastro com perfil Cliente e senha em hash; 106 na verificação e na corrida do UNIQUE |
-| `PedidoServiceTests` | 9 | **C04**: total pelo preço do banco + baixa de estoque, consolidação de itens, 110 (inativo e inexistente) e 111 sem gravar · **C05**: só pedidos do usuário, ordenação e composição com LINQ, lista vazia · 109 e 113 |
+| `PedidoServiceTests` | 17 | **C04**: total pelo preço do banco + baixa de estoque, consolidação de itens, 110 (inativo e inexistente) e 111 sem gravar · **C05**: só pedidos do usuário, ordenação e composição com LINQ, lista vazia · **C06**: 109, 113, dono vê o próprio pedido, administrador vê o de outro cliente com o nome · **C07**: lista todos com o nome do cliente (LINQ), filtro por situação, 112 no filtro e na troca, 109 na troca, troca gravada |
 | `FinalizarPedidoRequestValidatorTests` | 6 | Lista vazia, quantidade fora de 1–10, **jogo repetido cuja soma passa de 10** (400 / código 3) |
 
 **Rede de segurança (Aula 9, Etapa 4):** com a checagem de nome duplicado de `PlataformaService` comentada, `dotnet test` acusou 1 falha (`Inserir_NomeJaCadastrado_LancaNomeDuplicadoENaoGrava`); desfeita a alteração, voltou a 40/40.
@@ -156,6 +159,7 @@ Teste de ponta a ponta executado contra a API real (5080) e o MySQL 8.4 local:
 | Dois pedidos seguidos em Meus pedidos | O mais recente primeiro | ✔ |
 | Administrador reativa jogo inativo (`PUT` com `ativo: true`) | `st_ativo` 0 → 1 e jogo volta ao catálogo público | ✔ |
 | Meus pedidos | HTTP 200 com o pedido, situação "Pendente" e itens com preço pago | ✔ |
+| **C06–C08** (Versão Completa) | Detalhe do pedido (dono, outro cliente, administrador), gestão de pedidos e situações, CRUD de gêneros — passo a passo em [`docs/ESPECIFICACAO.md`, seção 7.3](docs/ESPECIFICACAO.md#73-teste-de-ponta-a-ponta-api-real--mysql-84) | ✔ |
 
 ---
 
