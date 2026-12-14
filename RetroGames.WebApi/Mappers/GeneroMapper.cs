@@ -14,4 +14,15 @@ public static class GeneroMapper
             Nome = genero.Nome
         };
     }
+
+    public static Genero ParaModel(this InserirGeneroRequestApiModel request)
+    {
+        return new Genero { Nome = request.Nome ?? string.Empty };
+    }
+
+    /// <summary>O id vem da rota (PUT /api/Genero/{id}), não do corpo.</summary>
+    public static Genero ParaModel(this AlterarGeneroRequestApiModel request, int id)
+    {
+        return new Genero { Id = id, Nome = request.Nome ?? string.Empty };
+    }
 }

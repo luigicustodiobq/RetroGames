@@ -29,6 +29,12 @@ public static class BusinessErrors
     public static readonly BusinessError EMAIL_JA_CADASTRADO =
         new(106, "Já existe uma conta com este e-mail.", HttpStatusCode.Conflict);
 
+    public static readonly BusinessError GENERO_NOME_DUPLICADO =
+        new(107, "Já existe um gênero com este nome.", HttpStatusCode.Conflict);
+
+    public static readonly BusinessError GENERO_POSSUI_JOGOS =
+        new(108, "Não é possível excluir: existem jogos com este gênero.", HttpStatusCode.Conflict);
+
     public static readonly BusinessError PEDIDO_NAO_ENCONTRADO =
         new(109, "Pedido não encontrado.", HttpStatusCode.NotFound);
 
@@ -38,6 +44,9 @@ public static class BusinessErrors
     public static readonly BusinessError ESTOQUE_INSUFICIENTE =
         new(111, "Estoque insuficiente.", HttpStatusCode.Conflict);
 
+    public static readonly BusinessError SITUACAO_NAO_ENCONTRADA =
+        new(112, "Situação de pedido não encontrada.", HttpStatusCode.NotFound);
+
     public static readonly BusinessError PEDIDO_DE_OUTRO_USUARIO =
-        new(113, "Este pedido pertence a outro usuário.", HttpStatusCode.Forbidden);
+        new(113, "Você não tem acesso a este pedido.", HttpStatusCode.Forbidden);
 }
